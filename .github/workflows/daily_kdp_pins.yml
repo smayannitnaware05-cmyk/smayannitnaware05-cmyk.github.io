@@ -1,0 +1,38 @@
+name: Agent 5 Daily KDP Pinterest Pin
+
+on:
+  schedule:
+    - cron: '0 10 * * *' # Runs daily at 3:30 PM IST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-kdp-pin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Generate Fresh Pin & Update RSS Feed
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+        run: python agent5_kdp_pinterest.py
+
+      - name: Commit & Push to GitHub Pages
+        run: |
+          git config user.name "Agent 5 KDP Bot"
+          git config user.email "agent5@users.noreply.github.com"
+          git add pins/ rss.xml
+          git diff --staged --quiet || git commit -m "Agent 5: Add daily KDP Pinterest Pin"
+          git push
