@@ -32,7 +32,7 @@ jobs:
       - name: Commit & Push to GitHub Pages
         run: |
           git config user.name "Agent 5 KDP Bot"
-          git config user.email "agent5@users.noreply.github.com"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
           git add pins/ rss.xml
           git diff --staged --quiet || git commit -m "Agent 5: Add daily KDP Pinterest Pin"
           git push
