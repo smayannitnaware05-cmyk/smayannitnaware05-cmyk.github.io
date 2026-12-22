@@ -2,7 +2,7 @@ name: Agent 5 Daily KDP Pinterest Pin
 
 on:
   schedule:
-    - cron: '0 10 * * *' # Runs daily at 3:30 PM IST
+    - cron: '0 10 * * 4' # Every Thursday at 3:30 PM IST (2 days per 2 weeks)
   workflow_dispatch:
 
 permissions:
