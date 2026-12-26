@@ -111,13 +111,13 @@
   },
   {
     "asin": "B0HQ47KVMH",
-    "title": "Add Book Title Here (B0HQ47KVMH)",
-    "short_title": "Coloring Book 10",
-    "badge": "KIDS COLORING BOOK",
-    "audience": "Ages 4-8 \u2022 Screen-Free Fun",
-    "price": "$9.99",
+    "title": "Tiny Worlds Coloring Book: 25 Magical Miniature Scenes",
+    "short_title": "Tiny Worlds Coloring Book",
+    "badge": "AMAZON KDP BOOK",
+    "audience": "Available in Paperback on Amazon",
+    "price": "$6.75",
     "url": "https://www.amazon.com/dp/B0HQ47KVMH",
-    "summary": "Fun coloring pages for kids available on Amazon.",
-    "enabled": false
+    "summary": "Tiny Worlds Coloring Book: 25 Magical Miniature Scenes \u2014 available now in paperback on Amazon.",
+    "enabled": true
   }
 ]
