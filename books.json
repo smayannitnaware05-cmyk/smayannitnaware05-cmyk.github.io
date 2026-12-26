@@ -100,14 +100,14 @@
   },
   {
     "asin": "B0HPDQJKN5",
-    "title": "Add Book Title Here (B0HPDQJKN5)",
-    "short_title": "Coloring Book 9",
-    "badge": "KIDS COLORING BOOK",
-    "audience": "Ages 4-8 \u2022 Screen-Free Fun",
-    "price": "$9.99",
+    "title": "Cozy Cats Coloring Book: Bookstores, Cafes, Rainy Days & Tea Time",
+    "short_title": "Cozy Cats Coloring Book",
+    "badge": "AMAZON KDP BOOK",
+    "audience": "Available in Paperback on Amazon",
+    "price": "$8.12",
     "url": "https://www.amazon.com/dp/B0HPDQJKN5",
-    "summary": "Fun coloring pages for kids available on Amazon.",
-    "enabled": false
+    "summary": "Cozy Cats Coloring Book: Bookstores, Cafes, Rainy Days & Tea Time \u2014 available now in paperback on Amazon.",
+    "enabled": true
   },
   {
     "asin": "B0HQ47KVMH",
