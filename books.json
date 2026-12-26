@@ -78,14 +78,14 @@
   },
   {
     "asin": "B0HP223ZG5",
-    "title": "Add Book Title Here (B0HP223ZG5)",
-    "short_title": "Coloring Book 7",
-    "badge": "KIDS COLORING BOOK",
-    "audience": "Ages 4-8 \u2022 Screen-Free Fun",
-    "price": "$9.99",
+    "title": "Fantasy Coloring Book: Cute & Magical Kawaii Dragons, Unicorns, Fairies & Mermaids",
+    "short_title": "Fantasy Coloring Book",
+    "badge": "AMAZON KDP BOOK",
+    "audience": "Available in Paperback on Amazon",
+    "price": "$7.45",
     "url": "https://www.amazon.com/dp/B0HP223ZG5",
-    "summary": "Fun coloring pages for kids available on Amazon.",
-    "enabled": false
+    "summary": "Fantasy Coloring Book: Cute & Magical Kawaii Dragons, Unicorns, Fairies & Mermaids \u2014 available now in paperback on Amazon.",
+    "enabled": true
   },
   {
     "asin": "B0HP6MYSQL",
