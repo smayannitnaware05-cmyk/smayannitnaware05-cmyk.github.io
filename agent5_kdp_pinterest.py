@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import textwrap
 import time
 import xml.etree.ElementTree as ET
@@ -40,48 +41,64 @@ PALETTES = [
 ]
 
 ANGLES = [
-    "Cozy Gift Idea under $10 for someone who loves relaxing creative hobbies",
-    "Evening Stress-Relief Ritual: putting your phone away and unwinding with markers",
-    "Screen-Free Weekend Activity for quiet afternoons or family time",
-    "Rainy-Day Cozy Aesthetic: warm drink, soft music, and easy bold pages",
-    "Beginner-Friendly & Zero-Pressure: thick lines that make coloring effortless",
-    "Bedtime Wind-Down Routine: calming the mind before sleep without screens",
-    "Creative Self-Care Pick: a simple 15-minute daily reset for busy minds",
-    "Sneak-Peek Vibe: highlight the cozy world and charming scenes inside the book",
+    "cozy weekend gift idea",
+    "screen-free creative break",
+    "calm stress-relief hobby",
+    "thoughtful birthday or holiday gift",
+    "curated collector edition highlight",
+    "quick peek inside the pages",
+    "parent-approved quiet time pick",
+    "minimalist aesthetic bookshelf pick",
 ]
 
 
-def load_history() -> list:
+def load_pinned_asins() -> tuple[list, set[str]]:
+    """Load already-pinned ASINs from pin_history.json AND existing pins/*.html files."""
+    history_entries: list = []
+    pinned: set[str] = set()
+
     if HISTORY_PATH.exists():
         try:
-            data = json.loads(HISTORY_PATH.read_text(encoding="utf-8"))
-            if isinstance(data, list):
-                return data
-        except Exception:
-            pass
-    return []
+            raw = json.loads(HISTORY_PATH.read_text(encoding="utf-8"))
+            if isinstance(raw, list):
+                history_entries = raw
+                for item in raw:
+                    if isinstance(item, dict) and item.get("asin"):
+                        pinned.add(str(item["asin"]).strip().upper())
+                    elif isinstance(item, str):
+                        pinned.add(item.strip().upper())
+            elif isinstance(raw, dict):
+                for key in ("pinned_asins", "history", "pins"):
+                    vals = raw.get(key)
+                    if isinstance(vals, list):
+                        for item in vals:
+                            if isinstance(item, dict) and item.get("asin"):
+                                pinned.add(str(item["asin"]).strip().upper())
+                                history_entries.append(item)
+                            elif isinstance(item, str):
+                                pinned.add(item.strip().upper())
+                                history_entries.append({"asin": item.strip().upper()})
+        except Exception as exc:
+            print(f"Warning reading pin_history.json: {exc}")
+
+    # Also scan existing pin HTML filenames (e.g., pin-20261224-1000-b0hxmb36xy.html)
+    for html_file in PINS_DIR.glob("*.html"):
+        m = re.search(r"(b0[a-z0-9]{8})", html_file.stem.lower())
+        if m:
+            pinned.add(m.group(1).upper())
+
+    return history_entries, pinned
 
 
-def save_history(history: list):
-    HISTORY_PATH.write_text(json.dumps(history[-40:], indent=2, ensure_ascii=False), encoding="utf-8")
-
-
-def pick_next_book(books: list, history: list) -> dict:
-    last_seen = {}
-    for idx, item in enumerate(history):
-        asin = item.get("asin")
-        if asin:
-            last_seen[asin] = idx
-    return min(books, key=lambda b: last_seen.get(b["asin"], -1))
-
-
-def pick_next_angle(history: list) -> str:
-    last_used = {}
-    for idx, item in enumerate(history):
-        ang = item.get("angle")
-        if ang:
-            last_used[ang] = idx
-    return min(ANGLES, key=lambda a: last_used.get(a, -1))
+def save_pin_history(history_entries: list, asin: str, title: str, page_url: str, angle: str):
+    history_entries.append({
+        "asin": asin.upper(),
+        "title": title,
+        "page_url": page_url,
+        "angle": angle,
+        "published_at": datetime.now(timezone.utc).isoformat(),
+    })
+    HISTORY_PATH.write_text(json.dumps(history_entries, indent=2), encoding="utf-8")
 
 
 def load_font(size: int, bold: bool = True):
@@ -137,46 +154,41 @@ def render_pin_image(out_path: Path, badge: str, headline: str, subline: str, pr
     draw.text(((W - cw) // 2, btn_y + 24), cta_text, font=cta_font, fill=palette["cta_text"])
 
     foot_font = load_font(30, bold=False)
-    foot = "Smayan Cozy Books  •  Tap to View on Amazon"
+    foot = "Smayan Books  •  Tap to View on Amazon"
     fb = draw.textbbox((0, 0), foot, font=foot_font)
     draw.text(((W - (fb[2] - fb[0])) // 2, H - 190), foot, font=foot_font, fill=palette["muted"])
 
     img.save(out_path, format="PNG", optimize=True)
 
 
-def generate_pin_copy(book: dict, angle: str, history: list) -> dict:
+def generate_pin_copy(book: dict, angle: str) -> dict:
+    short_title = book.get("short_title") or book.get("title", "Amazon KDP Book")[:45]
+    audience = book.get("audience") or "Readers & Gift Seekers"
+    summary = book.get("summary") or f"Discover {book.get('title', short_title)} on Amazon."
+
     fallback = {
-        "pin_headline": book["short_title"],
-        "pin_subline": book["audience"],
-        "seo_title": f"{book['short_title']} — {angle.split(':')[0]}"[:95],
-        "seo_description": f"{book['summary']} Great for {angle.lower()}. Available in paperback on Amazon.",
+        "pin_headline": short_title,
+        "pin_subline": audience,
+        "seo_title": book.get("title", short_title)[:95],
+        "seo_description": f"{summary} Available now on Amazon.",
     }
     if not GEMINI_API_KEY:
         return fallback
 
-    recent_titles = [h.get("seo_title", "") for h in history[-12:] if h.get("seo_title")]
-    recent_headlines = [h.get("pin_headline", "") for h in history[-12:] if h.get("pin_headline")]
-    avoid_block = "\n".join(f"- {t}" for t in (recent_headlines + recent_titles) if t) or "None yet."
-
     prompt = f"""You are Agent 5 (Pinterest SEO Specialist for Amazon KDP books).
 Book:
-- Title: {book['title']}
-- Short Title: {book['short_title']}
-- Audience: {book['audience']}
-- Summary: {book['summary']}
+- Title: {book.get('title', short_title)}
+- Short Title: {short_title}
+- Audience: {audience}
+- Summary: {summary}
+- Creative Angle: {angle}
 
-REQUIRED FRESH ANGLE FOR THIS PIN:
-{angle}
-
-PREVIOUSLY USED HEADLINES & TITLES (STRICTLY DO NOT REPEAT OR CLOSELY ECHO THESE):
-{avoid_block}
-
-Return ONLY valid JSON with 4 string keys (no URLs, no hashtags, natural non-spammy human tone):
+Return ONLY valid JSON with 4 string keys (no URLs, no hashtags, no spammy ALL CAPS):
 {{
-  "pin_headline": "Fresh punchy headline for the Pin image matching the required angle (max 5 words)",
-  "pin_subline": "Fresh benefit subtitle for the Pin image (max 10 words)",
-  "seo_title": "Unique Pinterest search-optimized Pin title under 90 characters matching the required angle",
-  "seo_description": "Fresh 2-3 sentence Pinterest description under 380 characters using natural search keywords and the required angle, ending with a gentle call to check it out on Amazon"
+  "pin_headline": "Short punchy headline for the Pin image (max 5 words)",
+  "pin_subline": "Short benefit subtitle for the Pin image (max 10 words)",
+  "seo_title": "Natural Pinterest search-optimized Pin title under 90 characters",
+  "seo_description": "Helpful 2-3 sentence Pinterest description under 380 characters using natural search keywords, ending with a calm call to view on Amazon"
 }}"""
 
     client = genai.Client(api_key=GEMINI_API_KEY)
@@ -185,13 +197,15 @@ Return ONLY valid JSON with 4 string keys (no URLs, no hashtags, natural non-spa
             resp = client.models.generate_content(
                 model="gemini-3.5-flash-lite",
                 contents=prompt,
-                config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.85),
+                config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.7),
             )
-            return json.loads((resp.text or "{}").strip())
+            parsed = json.loads((resp.text or "{}").strip())
+            if isinstance(parsed, dict) and parsed.get("seo_title"):
+                return parsed
         except Exception as exc:
             print(f"Gemini attempt {attempt + 1} failed: {exc}")
-            if attempt < 2:
-                time.sleep(15 * (attempt + 1))
+            time.sleep(2 * (attempt + 1))
+
     return fallback
 
 
@@ -203,7 +217,7 @@ def build_pin_html(title: str, description: str, img_rel: str, amazon_url: str, 
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="p:domain_verify" content="{PINTEREST_VERIFY}"/>
-  <title>{t_esc} | Smayan Cozy Books</title>
+  <title>{t_esc} | Smayan Books</title>
   <meta name="description" content="{d_esc}" />
   <style>
     body {{ margin:0; font-family: system-ui, -apple-system, sans-serif; background:#0f172a; color:#f8fafc; display:flex; justify-content:center; padding:32px 16px; }}
@@ -270,62 +284,67 @@ def main():
         print("No enabled books in books.json.")
         return
 
-    history = load_history()
-    book = pick_next_book(books, history)
-    angle = pick_next_angle(history)
-    palette = PALETTES[len(history) % len(PALETTES)]
+    history_entries, pinned_asins = load_pinned_asins()
+
+    # STRICT NO-REPEAT RULE: Only pick books whose ASIN has NEVER been pinned before.
+    unpinned_books = [
+        b for b in books
+        if str(b.get("asin", "")).strip().upper() not in pinned_asins
+    ]
+    if not unpinned_books:
+        print("All enabled KDP books have already been published once on Pinterest. Exiting cleanly (strict no-repeat).")
+        return
+
+    book = unpinned_books[0]
+    asin = str(book["asin"]).strip().upper()
+    short_title = book.get("short_title") or book.get("title", asin)[:45]
+    amazon_url = book.get("url") or f"https://www.amazon.com/dp/{asin}"
+    price = book.get("price", "$9.99")
+
+    idx = len(history_entries)
+    palette = PALETTES[idx % len(PALETTES)]
+    angle = ANGLES[idx % len(ANGLES)]
 
     now = datetime.now(timezone.utc)
     stamp = now.strftime("%Y%m%d-%H%M")
-    slug = f"pin-{stamp}-{book['asin'].lower()}"
+    slug = f"pin-{stamp}-{asin.lower()}"
 
-    copy = generate_pin_copy(book, angle, history)
+    copy = generate_pin_copy(book, angle)
     img_rel = f"pins/img/{slug}.png"
     page_rel = f"pins/{slug}.html"
-
-    pin_headline = copy.get("pin_headline", book["short_title"])
-    pin_subline = copy.get("pin_subline", book["audience"])
-    seo_title = copy.get("seo_title", book["title"])[:95]
-    seo_desc = copy.get("seo_description", book["summary"])[:450]
 
     render_pin_image(
         ROOT / img_rel,
         badge=book.get("badge", "AMAZON KDP BOOK"),
-        headline=pin_headline,
-        subline=pin_subline,
-        price=book.get("price", "$9.99"),
+        headline=copy.get("pin_headline", short_title),
+        subline=copy.get("pin_subline", book.get("audience", "Available on Amazon")),
+        price=price,
         palette=palette,
     )
 
+    seo_title = copy.get("seo_title", book.get("title", short_title))[:95]
+    seo_desc = copy.get("seo_description", book.get("summary", ""))[:450]
     (ROOT / page_rel).write_text(
-        build_pin_html(seo_title, seo_desc, img_rel, book["url"], book.get("price", "$9.99")),
+        build_pin_html(seo_title, seo_desc, img_rel, amazon_url, price),
         encoding="utf-8",
     )
 
     page_url = f"{SITE_URL}/{page_rel}"
     img_url = f"{SITE_URL}/{img_rel}"
     append_to_rss(seo_title, seo_desc, page_url, img_url)
+    save_pin_history(history_entries, asin, short_title, page_url, angle)
 
-    history.append({
-        "date": now.isoformat(),
-        "asin": book["asin"],
-        "angle": angle,
-        "pin_headline": pin_headline,
-        "seo_title": seo_title,
-        "page_url": page_url,
-    })
-    save_history(history)
-
+    remaining = len(unpinned_books) - 1
     notify_telegram(
-        f"AGENT 5 (KDP PINTEREST AUTO-PUBLISH)\n"
-        f"Fresh non-repeat Pin added to RSS feed!\n\n"
-        f"Book: {book['short_title']}\n"
-        f"Angle: {angle.split(':')[0]}\n"
+        f"AGENT 5 (KDP PINTEREST AUTO-PUBLISH — STRICT 1x/BOOK)\n"
+        f"New fresh Pin added to RSS feed!\n\n"
+        f"Book: {short_title} ({asin})\n"
         f"Pin Title: {seo_title}\n"
         f"Page: {page_url}\n"
+        f"Remaining unpinned books in queue: {remaining}\n"
         f"Pinterest will auto-publish this Pin within 24 hours."
     )
-    print(f"Published fresh KDP Pin: {page_url}")
+    print(f"Published fresh KDP Pin ({asin}): {page_url} | Remaining unpinned: {remaining}")
 
 
 if __name__ == "__main__":
